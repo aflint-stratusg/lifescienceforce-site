@@ -37,8 +37,6 @@ jobs:
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p 18765 "$SSH_HOST" >> ~/.ssh/known_hosts
-          for host in lifescienceforce.com www.lifescienceforce.com; do
-            echo "Purging $host"
-            ssh -p 18765 -i ~/.ssh/id_ed25519 "$SSH_USER@$SSH_HOST"               "site-tools-client domain-all update id=$host flush_cache=1 path='/(.*)'"               || echo "::warning::Purge for $host failed"
-          done
+          ssh -p 18765 -i ~/.ssh/id_ed25519 "$SSH_USER@$SSH_HOST"             "site-tools-client domain-all update id=lifescienceforce.com flush_cache=1 path='/(.*)'"             | tee purge.out
+          grep -q 'msg=OK' purge.out || { echo "::warning::Cache purge did not confirm"; exit 1; }
           rm -f ~/.ssh/id_ed25519
