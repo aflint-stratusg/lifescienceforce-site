@@ -38,8 +38,7 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p 18765 "$SSH_HOST" >> ~/.ssh/known_hosts
           for host in lifescienceforce.com www.lifescienceforce.com; do
-            ssh -p 18765 -i ~/.ssh/id_ed25519 "$SSH_USER@$SSH_HOST" \
-              "curl -sS -X PURGE '127.0.0.1/*' -H 'Host: $host'" | grep -o 'Successful purge' \
-              || echo "::warning::Purge for $host did not confirm"
+            echo "Purging $host"
+            ssh -p 18765 -i ~/.ssh/id_ed25519 "$SSH_USER@$SSH_HOST"               "site-tools-client domain-all update id=$host flush_cache=1 path='/(.*)'"               || echo "::warning::Purge for $host failed"
           done
           rm -f ~/.ssh/id_ed25519
