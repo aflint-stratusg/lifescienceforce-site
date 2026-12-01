@@ -9,6 +9,10 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
 
     steps:
       - name: Checkout repo
@@ -22,3 +26,20 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./        # Deploys from repo root
           server-dir: /lifescienceforce.com/public_html/
+
+      # SiteGround's Dynamic Cache serves stale HTML after an FTP deploy.
+      # Purge it over SSH. Skipped until SSH_HOST, SSH_USER, and SSH_PRIVATE_KEY secrets exist.
+      - name: Purge SiteGround dynamic cache
+        if: env.SSH_HOST != '' && env.SSH_USER != '' && env.SSH_PRIVATE_KEY != ''
+        continue-on-error: true  # a purge failure should not mark a finished deploy as failed
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p 18765 "$SSH_HOST" >> ~/.ssh/known_hosts
+          for host in lifescienceforce.com www.lifescienceforce.com; do
+            ssh -p 18765 -i ~/.ssh/id_ed25519 "$SSH_USER@$SSH_HOST" \
+              "curl -sS -X PURGE '127.0.0.1/*' -H 'Host: $host'" | grep -o 'Successful purge' \
+              || echo "::warning::Purge for $host did not confirm"
+          done
+          rm -f ~/.ssh/id_ed25519
